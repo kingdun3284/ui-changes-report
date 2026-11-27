@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { request } from 'node:http'
 import { contentTypeFor, isAllowedHost, resolveRequestPath, serve, wrapPage } from '../lib/server.mjs'
 
-test('the served page gets the skeleton the Artifact host would add', () => {
+test('the served page is wrapped in a minimal document skeleton', () => {
     const page = wrapPage('<title>T</title>')
     assert.match(page, /^<!doctype html>/)
     assert.match(page, /<meta charset="utf-8">/)

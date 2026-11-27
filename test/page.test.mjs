@@ -31,7 +31,7 @@ const manifest = {
     ],
 }
 
-test('the page is content only and starts with its title, as the Artifact page contract requires', () => {
+test('the page is content only and starts with its title', () => {
     const html = renderReport(manifest)
     assert.match(
         html,
