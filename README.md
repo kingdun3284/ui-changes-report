@@ -5,9 +5,9 @@ AI agents that make those changes.
 
 For each page an agent names in a scenario, the tool captures `origin/main` (before) and the current checkout (after)
 at 375, 768 and 1440 CSS pixels wide, and writes a static report: the pairs side by side, the changed areas boxed and
-numbered with a note each, screenshots as separate image files. The report is served locally and can be published
-unchanged as a claude.ai Artifact. Before runs from a cached worktree of `origin/main` with its own dependency install,
-so it renders the base branch's code, workspace packages included.
+numbered with a note each, screenshots as separate image files. The report is served locally. Before runs from a
+cached worktree of `origin/main` with its own dependency install, so it renders the base branch's code, workspace
+packages included.
 
 ## Install
 
@@ -30,7 +30,7 @@ Add `ui-changes-report.config.mjs` at the project's root, describing how to reac
 start its before side from the baseline worktree, and git-ignore the output folder, `.ui-changes-report/` by default.
 Then state in the project's workflow when agents produce a report.
 
-[SKILL.md](skill/SKILL.md) is what agents read: how to write a scenario, capture, serve and publish, and the config
+[SKILL.md](skill/SKILL.md) is what agents read: how to write a scenario, capture and serve, and the config
 contract.
 
 ## Development

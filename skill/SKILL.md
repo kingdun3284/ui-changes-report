@@ -98,25 +98,13 @@ node ~/.ui-changes-report/cli.mjs serve .ui-changes-report/<task>
 ```
 
 It serves the report on `127.0.0.1`, prints the URL and keeps running; run it in the background once per task. The
-port follows from the folder, so the URL stays the same and later captures show up on reload.
+port follows from the folder, so the URL stays the same and later captures show up on reload. Give the owner this URL
+together with the app's URL.
 
-## 4. Publish as an Artifact
+## 4. Wrap up
 
-Only in a Claude session with an Artifact publishing tool, and only in the role the project's workflow gives that
-step: where an orchestrator publishes, an implementer never does. Publish `.ui-changes-report/<task>/index.html` as
-the page, with every file in `images/` in the publish's `files` map under the same relative path (`images/<file>`).
-The page already meets the Artifact page contract.
-
-One task has one Artifact. Every later round republishes it: in the same conversation, by publishing the same file
-path again; from another conversation, by reading the existing Artifact by its URL first and publishing with that
-`url`, never by creating a new one. Pass `null` in `files` for images a round no longer produces. Give the owner the
-Artifact link and the local report URL together with the app URL.
-
-## 5. Wrap up
-
-When the change has merged, propose deleting the task's Artifact and delete it only once the owner confirms. Stop the
-background `serve`, and before the checkout is removed run `node ~/.ui-changes-report/cli.mjs clean` in it, which
-removes its cached baseline worktree and its dependency install.
+When the change has merged, stop the background `serve`, and before the checkout is removed run
+`node ~/.ui-changes-report/cli.mjs clean` in it, which removes its cached baseline worktree and its dependency install.
 
 ## Commands
 
