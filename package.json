@@ -1,0 +1,19 @@
+{
+    "name": "ui-changes-report",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Before/after screenshot reports of a branch's UI changes against origin/main.",
+    "type": "module",
+    "bin": {
+        "ui-changes-report": "./cli.mjs"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "test": "node --test"
+    },
+    "dependencies": {
+        "playwright": "1.64.1"
+    }
+}
