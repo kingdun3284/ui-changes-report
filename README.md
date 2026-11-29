@@ -9,6 +9,11 @@ numbered with a note each, screenshots as separate image files. The report is se
 cached worktree of `origin/main` with its own dependency install, so it renders the base branch's code, workspace
 packages included.
 
+Before shows what users do today for the same task, so a scenario can open the base branch's equivalent screen, such
+as the old page of a record a new page combines, on the before side. Every step must succeed on both sides; a failed
+before step fails the capture. A screen the base branch has no equivalent of is declared with a reason, which the
+report shows in place of the before screenshot.
+
 ## Install
 
 Node 22 or later. Clone the repository and link its skill into each agent that should use it:

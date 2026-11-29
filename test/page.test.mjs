@@ -87,24 +87,36 @@ test('chips of boxes that start at the same corner sit side by side', () => {
     )
 })
 
-test('a branch behind the base and a before shot that could not be reached are called out', () => {
+test('a branch behind the base is called out', () => {
     assert.doesNotMatch(renderReport({ ...manifest, behind: 0 }), /class="warning"/)
     assert.match(
         renderReport({ ...manifest, behind: 2 }),
         /class="warning"[^>]*><strong>Branch is behind\.<\/strong> feat\/x is 2 commits behind origin\/main/,
     )
+})
+
+test('a before side opened at another path names that path', () => {
+    assert.doesNotMatch(renderReport(manifest), /before at/)
+    const html = renderReport({ ...manifest, shots: [{ ...manifest.shots[0], beforePath: '/orders/31' }] })
+    assert.match(html, /<code>\/home<\/code> · before at <code>\/orders\/31<\/code>/)
+})
+
+test('a declared new screen shows its reason in place of the before screenshot', () => {
     const capture = manifest.shots[0].captures[0]
-    const unreachable = {
+    const html = renderReport({
         ...manifest,
         shots: [
             {
                 ...manifest.shots[0],
-                captures: [{ ...capture, before: { ...capture.before, unreachable: 'Timeout <30s>' } }],
+                newScreen: '舊版沒有這個畫面：<庫存警示>是新功能。',
+                captures: [{ viewport: capture.viewport, after: capture.after }],
             },
         ],
-    }
+    })
     assert.match(
-        renderReport(unreachable),
-        /class="unreachable"><strong>Wait or setup step failed on the base branch\.<\/strong>[^<]*Timeout &lt;30s&gt;/,
+        html,
+        /<figure class="side before">\s*<figcaption>Before<\/figcaption>\s*<div class="new-screen"><p><strong>New screen: <code>origin\/main<\/code> has no equivalent\.<\/strong><\/p><p>舊版沒有這個畫面：&lt;庫存警示&gt;是新功能。<\/p><\/div>/,
     )
+    assert.doesNotMatch(html, /home-mobile-before/)
+    assert.match(html, /<img src="images\/home-mobile-after\.png"/)
 })

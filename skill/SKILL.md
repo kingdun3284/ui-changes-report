@@ -53,23 +53,57 @@ validates the format, and rejects keys it does not know:
 
 - `title` names the page; keep it to a few words, because the page title is the part before any dash or colon.
 - `app` is one of the config's apps; `path` is the route on that app.
-- Optional per shot: `waitFor` (a selector that must be visible), `setup`, `fullPage` (default `true`), and
-  `viewports` (a subset of `mobile`, `tablet`, `desktop`).
-- `setup` is a list of steps run on both sides: `click`, `fill` with `value`, `press`, `hover`, `waitFor`,
-  `scrollTo`. In a `.mjs` scenario, whose default export is the scenario, a shot's `setup` may instead be a function
-  `async ({ page, side, viewport }) => {}`; it runs on both sides, with `side` `'before'` or `'after'`, and
-  `viewport` `'mobile'`, `'tablet'` or `'desktop'`.
+- Optional per shot: `waitFor` (a selector that must be visible), `setup`, `before` and `newScreen` (see
+  [The before side](#the-before-side)), `fullPage` (default `true`), and `viewports` (a subset of `mobile`, `tablet`,
+  `desktop`).
+- `setup` is a list of steps: `click`, `fill` with `value`, `press`, `hover`, `waitFor`, `scrollTo`. In a `.mjs`
+  scenario, whose default export is the scenario, a `setup` may instead be a function
+  `async ({ page, side, viewport }) => {}`, with `side` `'before'` or `'after'`, and `viewport` `'mobile'`,
+  `'tablet'` or `'desktop'`.
 - `highlights` box what changed. Selectors are Playwright selectors, so CSS and forms such as `:has-text("…")` work;
   each match that is not hidden, transparent or without size is boxed. An element inside an inner scroll or clipping
   container is boxed at its full size, even where the container cuts it off or scrolls it out of view, so check in the
   images that each box marks what you meant. Prefer stable hooks such as `data-testid`. A selector that matches
   nothing visible on the after page fails the capture: fix the scenario. Before is boxed, dashed, wherever the same
   selector matches, so the owner sees where the thing was. Write the notes in the language the owner reads.
-- A `waitFor` or `setup` step that fails on the after side fails the capture. On the before side it is expected when
-  the change adds what the step needs, such as a new page, button or dialog: the before page is captured as it loaded
-  and the report shows "Wait or setup step failed on the base branch" with the error. Read the error: a sign-in or
-  network failure there is a problem to fix, not an expected difference.
+- A page that errors, a `waitFor` that never shows or a `setup` step that fails fails the capture, on the before side
+  as on the after side.
 - Cover each place the change shows up, including states only a setup step reaches, and nothing else.
+
+### The before side
+
+Before shows what users do today for the same task: the base branch's equivalent screen, with the same data. By
+default it opens the shot's own `path`, `waitFor` and `setup`. When the change moves the task to another screen, give
+the shot a `before` that opens the screen where users do it now. Each of its `path`, `waitFor` and `setup` replaces the
+shot's own on the before side only; the after side is unchanged:
+
+```json
+{
+    "app": "web",
+    "name": "order-batch",
+    "path": "/order-batches/7",
+    "waitFor": "[data-testid=\"order-batch\"]",
+    "before": { "path": "/orders/31", "waitFor": "[data-testid=\"order\"]" },
+    "highlights": [{ "selector": "[data-testid=\"order-batch\"]", "note": "One page for all of the batch's orders" }]
+}
+```
+
+- A new combined record page: before opens the old page of one of the records it combines, with the same data.
+- A new dialog for a setting: before opens the old settings page where the same thing was edited.
+- A new filter option: before uses the old filter that selected the same rows.
+
+A before step that fails is a scenario bug to fix, never an expected difference. It means the scenario opened something
+only the branch has, such as a record id, a route, a filter option, a button or a dialog; point `before` at the base
+branch's equivalent instead. A sign-in or network error there is a setup problem to fix.
+
+Only when the base branch has no screen for the task at all, declare `newScreen` with the reason, written in the
+language the owner reads, instead of `before`. The shot then has no before side, and the report shows the reason in its
+place. This is the rare exception: a screen that replaces, combines or moves an old one has an equivalent, and needs
+`before`.
+
+```json
+"newScreen": "Stock alerts are new; nothing in the old version warned about low stock."
+```
 
 ## 2. Capture
 
@@ -83,13 +117,14 @@ node ~/.ui-changes-report/cli.mjs capture .ui-changes-report/<task>.json
 
 It fetches `origin/main`, prepares a worktree of it with its own dependency install (reused while `origin/main` and
 its lockfile stay the same), starts the before apps from it, captures every shot, and writes `index.html`,
-`report.json` and `images/` to `.ui-changes-report/<task>/`. It fails, leaving the previous report in place, when an
-after page errors or a highlight matches nothing. It refuses an output folder that holds anything but an earlier
-report. `clean` and a capture never run at once on one checkout: each fails at once while the other
-holds the checkout's lock.
+`report.json` and `images/` to `.ui-changes-report/<task>/`. It fails, leaving the previous report in place, when a
+page or step fails on either side or a highlight matches nothing on the after page. It refuses an output folder that
+holds anything but an earlier report. `clean` and a capture never run at once on one checkout: each fails at once while
+the other holds the checkout's lock.
 
 Then look at the images yourself: Read the after and before PNGs and check they show the intended state, not a
-loading, sign-in or error screen, and that the boxes sit on the right elements.
+loading, sign-in, not-found or error screen, that before shows the same task and data as after, and that the boxes sit
+on the right elements.
 
 ## 3. Serve
 

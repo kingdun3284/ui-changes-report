@@ -73,3 +73,77 @@ test('rejects keys it does not know, at the top level and in a shot', () => {
         (e) => /scenario: unknown key "setup"/.test(e.message) && /unknown key "wait"/.test(e.message),
     )
 })
+
+test("the before side opens the shot's own path, wait and setup unless before overrides some of them", () => {
+    const setup = [{ click: '.new-tab' }]
+    const [same, moved] = validateScenario(
+        {
+            title: 't',
+            shots: [
+                shot({ waitFor: '.list', setup }),
+                shot({
+                    name: 'batch',
+                    path: '/batches/7',
+                    waitFor: '.batch',
+                    setup,
+                    before: { path: '/orders/31', waitFor: '.order' },
+                }),
+            ],
+        },
+        apps,
+    ).shots
+    assert.deepEqual(same.before, { path: '/list', waitFor: '.list', setup })
+    assert.deepEqual(moved.before, { path: '/orders/31', waitFor: '.order', setup })
+    assert.equal(moved.path, '/batches/7')
+    assert.equal(moved.waitFor, '.batch')
+    const beforeSetup = async () => {}
+    const [own] = validateScenario({ title: 't', shots: [shot({ setup, before: { setup: beforeSetup } })] }, apps).shots
+    assert.equal(own.before.setup, beforeSetup)
+    assert.deepEqual(own.setup, setup)
+})
+
+test('a declared new screen has no before side and keeps its reason', () => {
+    const [newScreen] = validateScenario(
+        { title: 't', shots: [shot({ newScreen: ' 舊版沒有這個畫面：庫存警示是新功能。 ' })] },
+        apps,
+    ).shots
+    assert.equal(newScreen.before, undefined)
+    assert.equal(newScreen.newScreen, '舊版沒有這個畫面：庫存警示是新功能。')
+})
+
+test('rejects a before that overrides nothing or is malformed, and a new screen without a reason or with before', () => {
+    assert.throws(
+        () =>
+            validateScenario(
+                {
+                    title: 't',
+                    shots: [
+                        shot({ name: 'empty', before: {} }),
+                        shot({
+                            name: 'bad',
+                            before: { path: 'orders', waitFor: '', setup: [{ fill: 'input' }], url: 1 },
+                        }),
+                        shot({ name: 'not-object', before: '/orders' }),
+                        shot({ name: 'no-reason', newScreen: ' ' }),
+                        shot({ name: 'both', newScreen: 'New', before: { path: '/old' } }),
+                    ],
+                },
+                apps,
+            ),
+        (e) => {
+            for (const part of [
+                'shots[0] (empty).before: must override at least one of path, waitFor, setup',
+                'shots[1] (bad).before: unknown key "url"',
+                'shots[1] (bad).before: path must start with "/"',
+                'shots[1] (bad).before: waitFor must be a selector string',
+                'shots[1] (bad).before.setup[0]: fill needs a value',
+                'shots[2] (not-object): before must be an object',
+                'shots[3] (no-reason): newScreen must be the reason',
+                'shots[4] (both): give either before or newScreen, not both',
+            ]) {
+                assert.ok(e.message.includes(part), `missing: ${part}\n${e.message}`)
+            }
+            return true
+        },
+    )
+})
