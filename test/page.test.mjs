@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chipOffsets, pageTitle, renderReport } from '../lib/page.mjs'
+import { pageTitle, renderReport } from '../lib/page.mjs'
 
 const side = (image, highlights) => ({ image, width: 375, height: 812, highlights })
 const manifest = {
@@ -57,7 +57,7 @@ test('images are referenced by relative path with boxes as overlays in percent',
     const html = renderReport(manifest)
     assert.match(html, /<img src="images\/home-mobile-after\.png"/)
     assert.doesNotMatch(html, /data:image/)
-    assert.match(html, /class="box" style="left:0%;top:25%;width:100%;height:10%"><span class="chip">1<\/span>/)
+    assert.match(html, /class="box" style="--l:0%;--t:25%;--r:0%;--b:65%"><span class="chip">1<\/span>/)
     assert.match(html, /Gap &lt;wider&gt;/)
     assert.match(html, /aaaaaaaaaa \+ uncommitted changes/)
 })
@@ -67,24 +67,6 @@ test('the title is a short name without the explanation after a dash or colon', 
     assert.equal(pageTitle('Patient list — new create button label'), 'Patient list')
     assert.equal(pageTitle('One two three four five six'), 'One two three four')
     assert.equal(pageTitle('首頁捷徑間距：加大'), '首頁捷徑間距')
-})
-
-test('chips of boxes that start at the same corner sit side by side', () => {
-    const offsets = chipOffsets(
-        side('x', [
-            { n: 1, rects: [{ x: 16, y: 112, width: 100, height: 36 }] },
-            { n: 2, rects: [{ x: 16, y: 112, width: 343, height: 96 }] },
-            { n: 3, rects: [{ x: 200, y: 400, width: 10, height: 10 }] },
-        ]),
-    )
-    assert.deepEqual(
-        [...offsets],
-        [
-            [1, 0],
-            [2, 1],
-            [3, 0],
-        ],
-    )
 })
 
 test('a branch behind the base is called out', () => {

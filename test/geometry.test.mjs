@@ -28,8 +28,8 @@ test('boxes are placed in percent of the image so they scale with it', () => {
     assert.deepEqual(percentBox({ x: 375, y: 203, width: 75, height: 406 }, 750, 812), {
         left: '50%',
         top: '25%',
-        width: '10%',
-        height: '50%',
+        right: '40%',
+        bottom: '25%',
     })
 })
 
