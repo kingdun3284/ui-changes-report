@@ -70,8 +70,9 @@ const BRANCH_FILES = {
     'site/order-batches/7.html': page(
         '<h1 id="order-batch">Order batch 7</h1><p class="record">Supplier A, order 31</p><p class="record">Supplier B, order 32</p>',
     ),
+    // Scrolls smoothly, as pages styled with scroll-behavior: smooth do.
     'site/stock-alerts.html': page(
-        '<h1 id="stock-alerts">Stock alerts</h1><div style="height: 1500px"></div><p id="threshold">Alert below 10 boxes</p>',
+        '<style>html { scroll-behavior: smooth }</style><h1 id="stock-alerts">Stock alerts</h1><div style="height: 1500px"></div><p id="threshold">Alert below 10 boxes</p>',
     ),
 }
 

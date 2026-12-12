@@ -121,7 +121,7 @@ after(async () => {
 })
 
 for (const reader of READERS) {
-    test(`on a ${reader.id}, the explanation comes first and its circles enclose their parts inside the image`, async () => {
+    test(`on a ${reader.id}, the explanation comes first and its circles enclose their parts`, async () => {
         const page = await browser.newPage({ viewport: { width: reader.width, height: reader.height } })
         await page.goto(report.url)
         await page.evaluate(() => document.querySelectorAll('img').forEach((img) => (img.loading = 'eager')))
@@ -138,21 +138,21 @@ for (const reader of READERS) {
             'the explanation does not come first, in order',
         )
         for (const frame of layout.frames) {
+            // A ring reaching past the image's edge is cut off there, keeping its shape, and widens nothing.
+            assert.equal(frame.overflow, 'hidden', `${reader.id}: figure ${frame.index + 1} does not cut off its rings`)
             for (const circle of frame.circles) {
                 const where = `${reader.id}: ${circle.selector} in figure ${frame.index + 1}`
                 assert.equal(circle.ring, '3px', `${where}: ring width`)
                 assert.equal(circle.color, 'rgb(224, 36, 36)', `${where}: ring colour`)
-                assert.ok(contains(frame.image, circle.outer), `${where} leaves the image`)
                 const inner = shrink(circle.outer, 3)
                 if (circle.shape === 'pill') {
-                    // A long part is outlined; the outline keeps clear of it wherever the image leaves room.
+                    // A long part is outlined, with a gap between the outline and the part on every side.
                     for (const edge of ['left', 'top', 'right', 'bottom']) {
                         const sign = edge === 'left' || edge === 'top' ? 1 : -1
-                        const room = sign * (circle.part[edge] - frame.image[edge])
-                        if (room >= 9) assert.ok(sign * (circle.part[edge] - inner[edge]) >= 5.5, `${where}: ${edge}`)
+                        assert.ok(sign * (circle.part[edge] - inner[edge]) >= 5.5, `${where}: ${edge}`)
                     }
-                } else if (contains(shrink(frame.image, 1), circle.outer)) {
-                    // A compact part's corners all lie inside the ellipse.
+                } else {
+                    // A compact part's corners all lie inside the ellipse, at the image's edge too.
                     const cx = (inner.left + inner.right) / 2
                     const cy = (inner.top + inner.bottom) / 2
                     const a = (inner.right - inner.left) / 2
@@ -167,6 +167,8 @@ for (const reader of READERS) {
         }
         const shapes = Object.fromEntries(layout.frames[0].circles.map((circle) => [circle.selector, circle.shape]))
         assert.deepEqual(shapes, { '.icon': 'ellipse', '.button': 'ellipse', '.row': 'pill', '.edge': 'ellipse' })
+        const edge = layout.frames[0].circles.find((circle) => circle.selector === '.edge')
+        assert.ok(edge.outer.right > layout.frames[0].image.right, `${reader.id}: the ring at the edge is squeezed in`)
 
         // The comparison's viewport filter leaves the explanation's figures alone.
         await page.locator('.toolbar [data-filter="desktop"]').click()
@@ -213,7 +215,7 @@ function measure({ sizes, parts }) {
                 },
             }
         })
-        return { index, image, circles }
+        return { index, image, overflow: getComputedStyle(frame).overflow, circles }
     })
     return {
         order,
@@ -221,10 +223,6 @@ function measure({ sizes, parts }) {
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
     }
-}
-
-function contains(a, b) {
-    return a.left <= b.left + 0.5 && a.top <= b.top + 0.5 && a.right >= b.right - 0.5 && a.bottom >= b.bottom - 0.5
 }
 
 function shrink(r, by) {

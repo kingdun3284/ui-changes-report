@@ -237,7 +237,7 @@ export default {
             },
             // Optional: when the API admits only the after app's origin.
             corsBridge: () => ({ apiOrigins: ['http://127.0.0.1:3000'], allowedOrigin: 'http://127.0.0.1:5173' }),
-            // Optional: runs once per fresh browser context on the app's root, before its first shot.
+            // Optional: runs once per fresh browser context on the app's root, before its first shot or figure.
             prepare: async ({ page }) => {},
         },
     },
