@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pageTitle, renderReport } from '../lib/page.mjs'
+import { circleBox, pageTitle, renderReport } from '../lib/page.mjs'
 
 const side = (image, highlights) => ({ image, width: 375, height: 812, highlights })
 const manifest = {
@@ -101,4 +101,94 @@ test('a declared new screen shows its reason in place of the before screenshot',
     )
     assert.doesNotMatch(html, /home-mobile-before/)
     assert.match(html, /<img src="images\/home-mobile-after\.png"/)
+})
+
+const figure = (image, caption, rects) => ({
+    app: 'staff',
+    path: '/orders/31',
+    viewport: 'desktop',
+    caption,
+    image,
+    width: 1440,
+    height: 900,
+    circles: [{ n: 1, selector: '.x', rects }],
+})
+const explained = {
+    ...manifest,
+    explanation: {
+        today: {
+            title: '現在怎樣運作',
+            figures: [
+                figure('images/explanation-today-1.png', '按<眼睛>後一直轉圈。', [
+                    { x: 700, y: 430, width: 40, height: 40 },
+                ]),
+            ],
+        },
+        changes: {
+            title: '會改成怎樣',
+            text: '眼睛只給看得到病人的職員。',
+            figures: [
+                figure('images/explanation-changes-1.png', '沒有眼睛的列。', [
+                    { x: 0, y: 450, width: 1440, height: 45 },
+                ]),
+            ],
+        },
+        affected: { title: '誰受影響', text: '只看自己病人的醫師。' },
+        comparison: { title: '逐頁對照' },
+    },
+}
+
+test('a report without an explanation has neither its markup nor its style', () => {
+    assert.doesNotMatch(renderReport(manifest), /explanation|comparison-title|circle/)
+})
+
+test('the explanation opens the report, in order, before the comparison and its toolbar', () => {
+    const html = renderReport(explained)
+    const order = [
+        '</header>',
+        '<h2>現在怎樣運作</h2>',
+        'src="images/explanation-today-1.png"',
+        '<figcaption>按&lt;眼睛&gt;後一直轉圈。</figcaption>',
+        '<h2>會改成怎樣</h2>',
+        '<p>眼睛只給看得到病人的職員。</p>',
+        'src="images/explanation-changes-1.png"',
+        '<h2>誰受影響</h2>',
+        '<p>只看自己病人的醫師。</p>',
+        '<h2 class="comparison-title">逐頁對照</h2>',
+        '<nav class="toolbar"',
+        'src="images/home-mobile-before.png"',
+    ]
+    const at = order.map((part) => html.indexOf(part))
+    order.forEach((part, i) => assert.ok(at[i] > -1, `missing: ${part}`))
+    assert.deepEqual(
+        at,
+        [...at].sort((a, b) => a - b),
+        'out of order',
+    )
+    assert.match(html, /<span class="circle ellipse" style="--l:[\d.]+%;--t:[\d.]+%;--r:[\d.]+%;--b:[\d.]+%"><\/span>/)
+    assert.match(html, /<span class="circle pill" style="--l:0%;--t:50%;--r:0%;--b:45%"><\/span>/)
+    assert.match(html, /--circle: #e02424;/)
+})
+
+test('a circle is an ellipse through the corners of a compact part and an outline with round ends around a long one', () => {
+    const part = { x: 100, y: 100, width: 40, height: 20 }
+    const ellipse = circleBox(part, 1000, 500)
+    assert.equal(ellipse.shape, 'ellipse')
+    const share = (value) => Number.parseFloat(value) / 100
+    const left = share(ellipse.left) * 1000
+    const top = share(ellipse.top) * 500
+    const a = ((1 - share(ellipse.left) - share(ellipse.right)) * 1000) / 2
+    const b = ((1 - share(ellipse.top) - share(ellipse.bottom)) * 500) / 2
+    // Centred on the part, with each corner of the part on the ellipse.
+    assert.ok(Math.abs(left + a - 120) < 0.01 && Math.abs(top + b - 110) < 0.01)
+    assert.ok(Math.abs((20 / a) ** 2 + (10 / b) ** 2 - 1) < 0.001)
+    assert.equal(circleBox({ x: 0, y: 0, width: 30, height: 10 }, 100, 100).shape, 'ellipse')
+    assert.deepEqual(circleBox({ x: 0, y: 100, width: 1000, height: 40 }, 1000, 500), {
+        shape: 'pill',
+        left: '0%',
+        top: '20%',
+        right: '0%',
+        bottom: '72%',
+    })
+    assert.equal(circleBox({ x: 0, y: 0, width: 10, height: 31 }, 100, 100).shape, 'pill')
 })

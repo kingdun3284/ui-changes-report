@@ -1,15 +1,17 @@
 ---
 name: ui-changes-report
-description: Produce a before/after comparison page of a UI change, with origin/main as before and the current branch as after, at mobile, tablet and desktop widths, with the changed areas boxed and numbered. Use it when the project's workflow requires a before/after report for a UI change; such a project has ui-changes-report.config.mjs at its root.
+description: Produce a before/after comparison page of a UI change, with origin/main as before and the current branch as after, at mobile, tablet and desktop widths, with the changed areas boxed and numbered, optionally opened by a plain-language explanation of the change's impact in circled screenshots. Use it when the project's workflow requires a before/after report for a UI change; such a project has ui-changes-report.config.mjs at its root.
 ---
 
 # ui-changes-report
 
 The report shows what a change does to what users see: **before** is `origin/main`, what users run now, and
 **after** is the checkout, what will merge. Each shot is captured at 375, 768 and 1440 CSS pixels wide, before and
-after side by side, with the areas you name boxed and numbered and a one-line note for each. Only the latest state
-against `origin/main` matters; every round replaces the previous report. The project's workflow says when a report is
-required and who does which step below; follow it.
+after side by side, with the areas you name boxed and numbered and a one-line note for each. When the project's
+workflow asks for it, the report opens with an [explanation](#the-explanation) of the change's impact, written for the
+owner: how it works today, what changes and who is affected, in screenshots with the parts discussed circled. Only the
+latest state against `origin/main` matters; every round replaces the previous report. The project's workflow says when
+a report is required and who does which step below; follow it.
 
 ## Install
 
@@ -105,6 +107,66 @@ place. This is the rare exception: a screen that replaces, combines or moves an 
 "newScreen": "Stock alerts are new; nothing in the old version warned about low stock."
 ```
 
+### The explanation
+
+When the project's workflow asks for it, give the scenario an `explanation`. The report shows it first, and the
+side-by-side comparison of the shots follows it. It tells the owner, who decides from it, what the change means for
+the people who use the screens: how it works today, what changes and who is affected, each shown on the real screens.
+Write it before the shots: decide what the owner must understand, show it here, then box every changed area in the
+shots.
+
+```json
+"explanation": {
+    "today": {
+        "title": "How it works today",
+        "figures": [
+            {
+                "app": "web",
+                "path": "/orders/31",
+                "waitFor": "[data-testid=\"order\"]",
+                "setup": [{ "click": "[data-testid=\"patient\"] [aria-label=\"View\"]" }],
+                "circles": ["dialog [role=\"progressbar\"]"],
+                "caption": "Tapping the eye on the patient row opens a window that keeps loading and never shows the patient."
+            }
+        ]
+    },
+    "changes": {
+        "title": "What changes",
+        "figures": [
+            {
+                "app": "web",
+                "path": "/orders/31",
+                "waitFor": "[data-testid=\"order\"]",
+                "circles": ["[data-testid=\"patient\"]"],
+                "caption": "Staff who cannot open the patient no longer see the eye on the patient row."
+            }
+        ]
+    },
+    "affected": {
+        "title": "Who is affected",
+        "text": "Doctors who see only their own patients, when they open an order of another doctor's patient. Other staff see no change."
+    },
+    "comparison": { "title": "Every screen, before and after" }
+}
+```
+
+- `today` is captured on the base branch, `origin/main`, and shows what users see and do now. `changes` is captured on
+  the checkout and shows the same screens as they will be. `affected` is a short paragraph: who notices the change,
+  when, and who does not. `comparison` is the heading of the side-by-side comparison that follows.
+- Write every title, text and caption in the language the owner reads, in the words the owner uses for the screens
+  and roles, not code or field names. The tool adds no words of its own to the explanation.
+- A figure is one screenshot. `app`, `path`, `waitFor` and `setup` work as in a shot; use `setup` to reach the state
+  you discuss, such as the dialog a click opens or the message a wrong entry shows. A figure under `today` opens only
+  what the base branch has, like a shot's before side. `viewport` is `mobile`, `tablet` or `desktop`, the default. A
+  figure shows one screen, scrolled to bring the first circled part into view when it is off screen, or the whole page
+  when `fullPage` is `true`.
+- `circles` are selectors of the parts the caption talks about, each drawn as a red ring: an ellipse around a compact
+  part, an outline with round ends around a long thin one such as a list row. Each must match something visible in the
+  image, or the capture fails. Circle only what the caption discusses.
+- The caption, under the image, is one or two sentences: what the reader sees there and what it means for them.
+- `today` and `changes` may have a `text`, a short paragraph before their figures, and may be text alone when there is
+  nothing to show, such as `today` for a feature with no equivalent at all.
+
 ## 2. Capture
 
 Merge `origin/main` into the branch first: a branch behind `origin/main` shows the changes of the commits it lacks as
@@ -116,15 +178,16 @@ node ~/.ui-changes-report/cli.mjs capture .ui-changes-report/<task>.json
 ```
 
 It fetches `origin/main`, prepares a worktree of it with its own dependency install (reused while `origin/main` and
-its lockfile stay the same), starts the before apps from it, captures every shot, and writes `index.html`,
+its lockfile stay the same), starts the before apps from it, captures every shot and figure, and writes `index.html`,
 `report.json` and `images/` to `.ui-changes-report/<task>/`. It fails, leaving the previous report in place, when a
-page or step fails on either side or a highlight matches nothing on the after page. It refuses an output folder that
-holds anything but an earlier report. `clean` and a capture never run at once on one checkout: each fails at once while
-the other holds the checkout's lock.
+page or step fails on either side, a highlight matches nothing on the after page or a circle matches nothing in its
+figure. It refuses an output folder that holds anything but an earlier report. `clean` and a capture never run at once
+on one checkout: each fails at once while the other holds the checkout's lock.
 
 Then look at the images yourself: Read the after and before PNGs and check they show the intended state, not a
 loading, sign-in, not-found or error screen, that before shows the same task and data as after, and that the boxes sit
-on the right elements.
+on the right elements. Check the explanation's figures the same way: each shows the state its caption describes, and
+each circle is on the part the caption names.
 
 ## 3. Serve
 

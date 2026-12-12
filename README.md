@@ -9,6 +9,10 @@ numbered with a note each, screenshots as separate image files. The report is se
 cached worktree of `origin/main` with its own dependency install, so it renders the base branch's code, workspace
 packages included.
 
+A scenario can open the report with an explanation of the change's impact, in the owner's words: how it works today
+and what changes, each in screenshots with the parts discussed circled and a caption, and who is affected. The
+side-by-side comparison follows it.
+
 Before shows what users do today for the same task, so a scenario can open the base branch's equivalent screen, such
 as the old page of a record a new page combines, on the before side. Every step must succeed on both sides; a failed
 before step fails the capture. A screen the base branch has no equivalent of is declared with a reason, which the
