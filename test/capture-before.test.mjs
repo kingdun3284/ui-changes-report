@@ -316,7 +316,7 @@ test('a figure of how it works today that opens what only the branch has fails, 
         // The spacer is taller than the phone's screen, so its ring would fall outside the image.
         assert.match(
             error.message,
-            /\n- explanation\.changes\.figures\[1\] \/ mobile: circle 1 \(#spacer\) fills so much of the image that its ring falls outside it; circle a smaller part/,
+            /\n- explanation\.changes\.figures\[1\] \/ mobile: circle 1 \(#spacer\) fills so much of the image that its ring falls outside it; circle a smaller part, or capture the whole page with fullPage/,
         )
         assert.ok(error.message.endsWith(`\n\n${TODAY_STEP_HINT}`))
         assert.ok(!error.message.includes(BEFORE_STEP_HINT))

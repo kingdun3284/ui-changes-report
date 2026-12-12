@@ -162,7 +162,9 @@ shots.
   when `fullPage` is `true`.
 - `circles` are selectors of the parts the caption talks about, each drawn as a red ring: an ellipse around a compact
   part, an outline with round ends around a long thin one such as a list row. Each must match something visible in the
-  image, or the capture fails. Circle only what the caption discusses.
+  image, and its ring must stay mostly inside the image, or the capture fails. A part that fills most of the image,
+  such as a list taller than the screen, leaves its ring outside: circle a smaller part of it, or capture the whole
+  page with `fullPage`. Circle only what the caption discusses.
 - The caption, under the image, is one or two sentences: what the reader sees there and what it means for them.
 - `today` and `changes` may have a `text`, a short paragraph before their figures, and may be text alone when there is
   nothing to show, such as `today` for a feature with no equivalent at all.
@@ -180,9 +182,10 @@ node ~/.ui-changes-report/cli.mjs capture .ui-changes-report/<task>.json
 It fetches `origin/main`, prepares a worktree of it with its own dependency install (reused while `origin/main` and
 its lockfile stay the same), starts the before apps from it, captures every shot and figure, and writes `index.html`,
 `report.json` and `images/` to `.ui-changes-report/<task>/`. It fails, leaving the previous report in place, when a
-page or step fails on either side, a highlight matches nothing on the after page or a circle matches nothing in its
-figure. It refuses an output folder that holds anything but an earlier report. `clean` and a capture never run at once
-on one checkout: each fails at once while the other holds the checkout's lock.
+page or step fails on either side, a highlight matches nothing on the after page, or a circle matches nothing in its
+figure or fills so much of it that its ring falls outside. It refuses an output folder that holds anything but an
+earlier report. `clean` and a capture never run at once on one checkout: each fails at once while the other holds the
+checkout's lock.
 
 Then look at the images yourself: Read the after and before PNGs and check they show the intended state, not a
 loading, sign-in, not-found or error screen, that before shows the same task and data as after, and that the boxes sit
