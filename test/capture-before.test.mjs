@@ -72,7 +72,7 @@ const BRANCH_FILES = {
     ),
     // Scrolls smoothly, as pages styled with scroll-behavior: smooth do.
     'site/stock-alerts.html': page(
-        '<style>html { scroll-behavior: smooth }</style><h1 id="stock-alerts">Stock alerts</h1><div style="height: 1500px"></div><p id="threshold">Alert below 10 boxes</p>',
+        '<style>html { scroll-behavior: smooth }</style><h1 id="stock-alerts">Stock alerts</h1><div id="spacer" style="height: 1500px"></div><p id="threshold">Alert below 10 boxes</p>',
     ),
 }
 
@@ -285,7 +285,10 @@ test('a figure of how it works today that opens what only the branch has fails, 
         },
         changes: {
             title: 'What changes',
-            figures: [{ app: 'web', path: '/order-batches/7', circles: ['#nothing'], caption: 'Nothing here.' }],
+            figures: [
+                { app: 'web', path: '/order-batches/7', circles: ['#nothing'], caption: 'Nothing here.' },
+                { app: 'web', path: '/stock-alerts', viewport: 'mobile', circles: ['#spacer'], caption: 'All of it.' },
+            ],
         },
         affected: { title: 'Who is affected', text: 'Staff who order supplies.' },
         comparison: { title: 'Side by side' },
@@ -309,6 +312,11 @@ test('a figure of how it works today that opens what only the branch has fails, 
         assert.match(
             error.message,
             /\n- explanation\.changes\.figures\[0\] \/ desktop: circle 1 \(#nothing\) matches nothing visible in the image; fix the scenario/,
+        )
+        // The spacer is taller than the phone's screen, so its ring would fall outside the image.
+        assert.match(
+            error.message,
+            /\n- explanation\.changes\.figures\[1\] \/ mobile: circle 1 \(#spacer\) fills so much of the image that its ring falls outside it; circle a smaller part/,
         )
         assert.ok(error.message.endsWith(`\n\n${TODAY_STEP_HINT}`))
         assert.ok(!error.message.includes(BEFORE_STEP_HINT))

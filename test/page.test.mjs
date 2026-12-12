@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { circleBox, pageTitle, renderReport } from '../lib/page.mjs'
+import { circleBox, pageTitle, renderReport, ringShowing } from '../lib/page.mjs'
 
 const side = (image, highlights) => ({ image, width: 375, height: 812, highlights })
 const manifest = {
@@ -191,4 +191,17 @@ test('a circle is an ellipse through the corners of a compact part and an outlin
         bottom: '72%',
     })
     assert.equal(circleBox({ x: 0, y: 0, width: 10, height: 31 }, 100, 100).shape, 'pill')
+})
+
+test('a ring around a part that fills most of the image falls mostly outside it', () => {
+    const showing = (rect) => ringShowing(rect, 375, 812)
+    assert.equal(showing({ x: 160, y: 400, width: 40, height: 30 }), 1)
+    // A list row across the screen keeps its long sides inside.
+    assert.ok(showing({ x: 0, y: 400, width: 375, height: 40 }) > 0.85)
+    // A full-width card keeps the tops and bottoms of its ellipse.
+    const card = showing({ x: 0, y: 256, width: 375, height: 300 })
+    assert.ok(card > 0.45 && card < 0.55, `${card}`)
+    // A screen-filling list leaves only slivers, and the whole screen nothing.
+    assert.ok(showing({ x: 0, y: 56, width: 375, height: 700 }) < 0.15)
+    assert.equal(showing({ x: 0, y: 0, width: 375, height: 812 }), 0)
 })
