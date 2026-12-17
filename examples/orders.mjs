@@ -5,6 +5,7 @@ export default {
         screens: [
             {
                 id: 'orders',
+                // viewports: ['desktop'], // Override the project default for this screen only.
                 title: 'Orders',
                 states: [
                     {
