@@ -3,6 +3,7 @@ export default {
     outputDir: '.ui-changes-report', // default
     install: ['npm', 'ci'], // run in a new baseline worktree
     installKeyPaths: ['package-lock.json'], // the baseline keeps its install while these are unchanged
+    // viewports: ['tablet', 'desktop'], // Omit to capture all three devices.
     contextOptions: { locale: 'en-GB' }, // Playwright browser context options for every capture
     apps: {
         web: {

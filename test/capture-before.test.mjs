@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright'
 import { capture } from '../lib/capture.mjs'
 import { readdir } from 'node:fs/promises'
 
@@ -168,4 +169,65 @@ test('a new state needs no baseline navigation and rejects repeated captures', a
     assert.equal((await readdir(join(out, 'images'))).length, 3)
     await writeScenario('new.mjs', source.replace('{fullPage:true})', "{fullPage:true});await capture('only')"))
     await assert.rejects(run(), /duplicate state: only/)
+})
+
+test('project defaults and screen overrides drive captures and both device pickers', async (t) => {
+    const project = join(root, 'desktop')
+    await writeFiles({
+        'desktop/ui-changes-report.config.mjs': `import config from '../ui-changes-report.config.mjs'
+            export default { ...config, viewports: ['desktop'] }`,
+    })
+    const browser = await chromium.launch()
+    t.after(() => browser.close())
+    const run = async (type, source) => {
+        const scenarioFile = await writeScenario('devices.mjs', source)
+        return capture({ root: project, scenarioFile, type, fetchBase: false })
+    }
+    const desktop = await run('proposal', example)
+    assert.equal((await readdir(join(desktop.out, 'images'))).length, 3)
+    const page = await browser.newPage()
+    page.setDefaultTimeout(3000)
+    await page.goto(pathToFileURL(join(desktop.out, 'index.html')).href)
+    const check = async (page, labels, selected) => {
+        assert.deepEqual(await page.locator('.tabs button').allTextContents(), labels)
+        assert.deepEqual(await page.locator('#device option').allTextContents(), labels)
+        assert.equal(await page.textContent('[aria-pressed=true][data-w]'), selected)
+        assert.equal(await page.textContent('#selectedDevice'), selected)
+    }
+    await check(page, ['Desktop'], 'Desktop')
+    assert.equal(await page.locator('.grid:visible').count(), 2)
+
+    const mixed = await run('implementation', `import scenario from '${new URL('../examples/orders.mjs', import.meta.url)}'
+        const orders = scenario.report.screens[0]
+        scenario.report.screens.push({ ...orders, id: 'archive', title: 'Archive', viewports: ['tablet', 'mobile'] })
+        scenario.capture.archive = scenario.capture.orders
+        export default scenario`)
+    const [orders, archive] = mixed.manifest.screens
+    for (const [screen, ids] of [
+        [orders, ['desktop']],
+        [archive, ['tablet', 'mobile']],
+    ]) {
+        const [closed, open] = screen.states
+        for (const images of [closed.before, closed.after, open.after]) {
+            assert.deepEqual(Object.keys(images).sort(), [...ids].sort())
+        }
+    }
+    for (const width of [1280, 375]) {
+        const page = await browser.newPage({ viewport: { width, height: 800 } })
+        page.setDefaultTimeout(3000)
+        await page.goto(pathToFileURL(join(mixed.out, 'index.html')).href + '#state-archive_closed')
+        await check(page, ['Tablet', 'Mobile'], 'Tablet')
+        if (width === 375) await page.selectOption('#device', '375')
+        else {
+            const mobile = page.locator('[data-w="375"]')
+            await mobile.press('Enter')
+            assert.ok(await mobile.evaluate((button) => button === document.activeElement))
+        }
+        await page.click('#back')
+        await check(page, ['Desktop'], 'Desktop')
+        await page.click('#forward')
+        await check(page, ['Tablet', 'Mobile'], 'Mobile')
+        const widths = await page.locator('.grid:visible').evaluateAll((grids) => grids.map((g) => g.dataset.width))
+        assert.deepEqual(widths, ['1440', '1440', '375', '375'])
+    }
 })
