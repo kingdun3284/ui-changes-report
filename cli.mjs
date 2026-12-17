@@ -9,9 +9,9 @@ import { stopAll, stopRecorded } from './lib/processes.mjs'
 import { serve } from './lib/server.mjs'
 
 const USAGE = `Usage:
-  node cli.mjs capture <scenario.json|scenario.mjs> [--out <dir>] [--no-fetch]
-      Screenshots the scenario's shots on the base branch (before) and the checkout (after) and writes
-      index.html, report.json and images/ to the output folder.
+  node cli.mjs capture <scenario.mjs> [--type proposal|implementation] [--out <parent>] [--no-fetch]
+      Screenshots the scenario's states on the base branch (before) and the checkout (after) and writes
+      index.html, report.json and images/ under <parent>/<type> (default implementation).
   node cli.mjs serve <report-dir> [--port <port>]
       Serves a report on 127.0.0.1 and prints its URL. Runs until stopped.
   node cli.mjs clean
@@ -24,6 +24,7 @@ async function main() {
         allowPositionals: true,
         options: {
             out: { type: 'string' },
+            type: { type: 'string' },
             port: { type: 'string' },
             'no-fetch': { type: 'boolean' },
             help: { type: 'boolean', short: 'h' },
@@ -39,6 +40,7 @@ async function main() {
         const { out } = await capture({
             root: projectRoot(),
             scenarioFile: target,
+            type: values.type,
             outDir: values.out,
             fetchBase: !values['no-fetch'],
         })

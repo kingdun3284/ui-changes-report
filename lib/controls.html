@@ -1,0 +1,52 @@
+<div class="bar">
+    <div class="rail">
+        <div class="jump">
+            <button id="back" aria-label="Previous item">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button
+            ><button id="pick" aria-expanded="false" aria-controls="panel">
+                <span id="counter"></span><span id="current"></span
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button
+            ><button id="forward" aria-label="Next item">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+            <div hidden id="panel">
+                <div class="searchbox">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M17 17l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0" /></svg
+                    ><input
+                        type="search"
+                        id="find"
+                        aria-label="Search review items"
+                        placeholder="Search screens or item number"
+                    />
+                </div>
+                <div id="options"></div>
+            </div>
+        </div>
+        <div class="tabs"><!-- devices --></div>
+        <div class="compact">
+            <span id="selectedDevice">Mobile</span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg
+            ><select id="device" aria-label="Preview device">
+                <!-- options -->
+            </select>
+        </div>
+        <label title="Show highlights"
+            ><input type="checkbox" checked id="marks" aria-label="Show highlights" /><svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+            >
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path class="tick" d="M7 12l3 3 7-7" /></svg
+            ><span>Highlights</span></label
+        >
+    </div>
+</div>
+<dialog>
+    <div class="top">
+        <b id="caption"></b><button id="prev">Before</button><button id="next">After</button
+        ><button class="push" id="scale">Actual size</button><button id="hide">Hide highlights</button
+        ><button id="exit" aria-label="Close">✕</button>
+    </div>
+    <div class="viewer"></div>
+</dialog>

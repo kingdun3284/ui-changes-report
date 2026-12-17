@@ -46,7 +46,7 @@ before(async () => {
     browser = await chromium.launch()
     const dir = await mkdtemp(join(tmpdir(), 'ucr-layout-'))
     await mkdir(join(dir, 'images'))
-    const captures = []
+    const captures = {}
     for (const viewport of VIEWPORTS) {
         const context = await browser.newContext({
             viewport: { width: viewport.width, height: viewport.height },
@@ -67,32 +67,24 @@ before(async () => {
         const image = `images/${viewport.id}.png`
         await writeFile(join(dir, image), await page.screenshot())
         await context.close()
-        const side = { image, width: viewport.width, height: viewport.height, highlights }
-        captures.push({ viewport: viewport.id, before: side, after: side })
+        captures[viewport.id] = { src: image, width: viewport.width, height: viewport.height, annotations: highlights }
     }
     const manifest = {
         title: 'Layout',
-        capturedAt: '2026-01-02T03:04:05Z',
-        branch: 'feat/x',
-        branchCommit: 'a'.repeat(40),
-        branchDirty: false,
-        baseRef: 'origin/main',
-        baseCommit: 'b'.repeat(40),
-        behind: 0,
-        viewports: VIEWPORTS.map(({ id, label, width, height, deviceScaleFactor }) => ({
-            id,
-            label,
-            width,
-            height,
-            deviceScaleFactor,
-        })),
-        shots: [
+        type: 'proposal',
+        screens: [
             {
-                name: 'layout',
-                app: 'web',
-                path: '/',
-                highlights: SELECTORS.map((selector, index) => ({ n: index + 1, selector, note: selector })),
-                captures,
+                id: 'test',
+                title: 'Tests',
+                states: [
+                    {
+                        id: 'layout',
+                        title: 'Layout',
+                        changes: SELECTORS.map((description) => ({ description })),
+                        before: captures,
+                        after: captures,
+                    },
+                ],
             },
         ],
     }
@@ -112,69 +104,85 @@ for (const reader of READERS) {
         // Boxes and numbers are fitted again once each screenshot has loaded.
         await page.evaluate(() => document.querySelectorAll('img').forEach((img) => (img.loading = 'eager')))
         await page.waitForFunction(() => [...document.images].every((img) => img.complete && img.naturalWidth))
-        await page.waitForTimeout(500)
-        const layout = await page.evaluate(measure)
+        const layouts = []
+        for (const { width } of VIEWPORTS) {
+            await page.evaluate((w) => document.querySelector('[data-w="' + w + '"]').click(), width)
+            await page.waitForFunction(() =>
+                [...document.querySelectorAll('.grid:not([hidden]) .box .chip')].every((chip) => chip.dataset.spot),
+            )
+            const layout = await page.evaluate(measure)
+            assert.equal(layout.frames.length, 2)
+            layouts.push(layout)
+        }
         await page.close()
 
-        assert.equal(layout.scrollWidth, layout.clientWidth, 'the page scrolls sideways')
-        for (const frame of layout.frames) {
-            const where = `${frame.label} at ${frame.viewport}`
-            const gaps = (box) =>
-                Object.fromEntries(
-                    ['left', 'top', 'right', 'bottom'].map((edge) => {
-                        const sign = edge === 'left' || edge === 'top' ? 1 : -1
-                        return [
-                            edge,
-                            {
-                                room: sign * (box.element[edge] - frame.image[edge]),
-                                gap: sign * (box.element[edge] - box.outer[edge]),
-                            },
-                        ]
-                    }),
-                )
-            for (const box of frame.boxes) {
-                // The 1.5px line never enters its element on a side not cut off at the image's edge.
-                for (const [edge, { room, gap }] of Object.entries(gaps(box))) {
-                    if (room >= 1.5)
-                        assert.ok(gap >= 1, `${where}: box ${box.n ?? ''} enters its element on the ${edge}`)
+        for (const layout of layouts) {
+            assert.equal(layout.scrollWidth, layout.clientWidth, 'the page scrolls sideways')
+            for (const frame of layout.frames) {
+                const where = `${frame.label} at ${frame.viewport}`
+                const gaps = (box) =>
+                    Object.fromEntries(
+                        ['left', 'top', 'right', 'bottom'].map((edge) => {
+                            const sign = edge === 'left' || edge === 'top' ? 1 : -1
+                            return [
+                                edge,
+                                {
+                                    room: sign * (box.element[edge] - frame.image[edge]),
+                                    gap: sign * (box.element[edge] - box.outer[edge]),
+                                },
+                            ]
+                        }),
+                    )
+                for (const box of frame.boxes) {
+                    // The 1.5px line never enters its element on a side not cut off at the image's edge.
+                    for (const [edge, { room, gap }] of Object.entries(gaps(box))) {
+                        if (room >= 1.5)
+                            assert.ok(gap >= 1, `${where}: box ${box.n ?? ''} enters its element on the ${edge}`)
+                    }
                 }
-            }
-            const boxOf = (n) => frame.boxes.find((box) => box.n === n)
-            // Around plain background the line keeps its full 3px gap; next to text it moves in.
-            for (const n of [4, 5]) {
-                for (const [edge, { room, gap }] of Object.entries(gaps(boxOf(n)))) {
-                    if (room >= 4.5) assert.ok(gap >= 4, `${where}: box ${n} lost its gap on the ${edge}`)
+                const boxOf = (n) => frame.boxes.find((box) => box.n === n)
+                // Around plain background the line keeps its full 3px gap; next to text it moves in.
+                for (const n of [4, 5]) {
+                    for (const [edge, { room, gap }] of Object.entries(gaps(boxOf(n)))) {
+                        if (room >= 4.5) assert.ok(gap >= 4, `${where}: box ${n} lost its gap on the ${edge}`)
+                    }
                 }
-            }
-            const tight = gaps(boxOf(7))
-            assert.ok(tight.top.gap >= 4, `${where}: box 7 lost its gap above`)
-            assert.ok(tight.bottom.gap < tight.top.gap - 1, `${where}: box 7 kept its gap over the text below`)
-            const chips = frame.boxes.filter((box) => box.chip)
-            for (const box of chips) {
-                const label = `${where}: number ${box.n} (${box.chip.spot})`
-                assert.ok(box.chip.left >= 0 && box.chip.right <= layout.clientWidth, `${label} is cut off`)
-                for (const other of frame.boxes) {
-                    if (other === box || contains(other.element, box.element)) continue
-                    assert.ok(
-                        !overlaps(box.chip, other.outer),
-                        `${label} covers box ${other.n ?? 'of a further match'}`,
+                const tight = gaps(boxOf(7))
+                assert.ok(tight.top.gap >= 4, `${where}: box 7 lost its gap above`)
+                assert.ok(tight.bottom.gap < tight.top.gap - 1, `${where}: box 7 kept its gap over the text below`)
+                const chips = frame.boxes.filter((box) => box.chip)
+                for (const box of chips) {
+                    const label = `${where}: number ${box.n} (${box.chip.spot})`
+                    assert.ok(box.chip.left >= 0 && box.chip.right <= layout.clientWidth, `${label} is cut off`)
+                    for (const other of frame.boxes) {
+                        if (other === box || contains(other.element, box.element)) continue
+                        assert.ok(
+                            !overlaps(box.chip, other.outer),
+                            `${label} covers box ${other.n ?? 'of a further match'}`,
+                        )
+                    }
+                    for (const other of chips) {
+                        if (other !== box)
+                            assert.ok(!overlaps(box.chip, other.chip), `${label} covers number ${other.n}`)
+                    }
+                    for (const other of layout.frames) {
+                        if (other !== frame)
+                            assert.ok(!overlaps(box.chip, other.outer), `${label} covers another image`)
+                    }
+                    assert.equal(
+                        box.chip.height,
+                        layout.noteChipHeight,
+                        `${label} differs from the numbers in the notes`,
                     )
                 }
-                for (const other of chips) {
-                    if (other !== box) assert.ok(!overlaps(box.chip, other.chip), `${label} covers number ${other.n}`)
-                }
-                for (const other of layout.frames) {
-                    if (other !== frame) assert.ok(!overlaps(box.chip, other.outer), `${label} covers another image`)
-                }
-                assert.equal(box.chip.height, layout.noteChipHeight, `${label} differs from the numbers in the notes`)
+                const spot = (n) => chips.find((box) => box.n === n).chip.spot
+                // In the corner, the number cannot go left or above; in the middle and at the right edge it goes left.
+                assert.ok(!['left', 'above'].includes(spot(1)), `${where}: the corner card's number is ${spot(1)}`)
+                assert.equal(spot(4), 'left', `${where}: the right edge element's number`)
+                assert.equal(spot(5), 'left', `${where}: the middle element's number`)
+                // Left of the labelled element is its label, so its number goes elsewhere.
+                assert.notEqual(spot(6), 'left', `${where}: the labelled element's number covers the label`)
             }
-            const spot = (n) => chips.find((box) => box.n === n).chip.spot
-            // In the corner, the number cannot go left or above; in the middle and at the right edge it goes left.
-            assert.ok(!['left', 'above'].includes(spot(1)), `${where}: the corner card's number is ${spot(1)}`)
-            assert.equal(spot(4), 'left', `${where}: the right edge element's number`)
-            assert.equal(spot(5), 'left', `${where}: the middle element's number`)
-            // Left of the labelled element is its label, so its number goes elsewhere.
-            assert.notEqual(spot(6), 'left', `${where}: the labelled element's number covers the label`)
         }
     })
 }
@@ -182,7 +190,7 @@ for (const reader of READERS) {
 /** Runs in the report page: the image, boxes, elements and numbers of every frame, in page pixels. */
 function measure() {
     const plain = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height })
-    const frames = [...document.querySelectorAll('.frame')].map((frame) => {
+    const frames = [...document.querySelectorAll('.grid:not([hidden]) .frame')].map((frame) => {
         const r = frame.getBoundingClientRect()
         const image = {
             left: r.left + frame.clientLeft,
@@ -208,8 +216,8 @@ function measure() {
             }
         })
         return {
-            label: frame.closest('.side').querySelector('figcaption').textContent,
-            viewport: frame.closest('[data-viewport]').dataset.viewport,
+            label: frame.dataset.label,
+            viewport: frame.closest('.grid').dataset.width,
             outer: plain(r),
             image,
             boxes,
@@ -219,7 +227,7 @@ function measure() {
         frames,
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
-        noteChipHeight: document.querySelector('.notes .chip').getBoundingClientRect().height,
+        noteChipHeight: document.querySelector('.note .chip').getBoundingClientRect().height,
     }
 }
 
